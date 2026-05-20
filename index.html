@@ -164,7 +164,8 @@
 
         .field input[type="text"],
         .field input[type="date"],
-        .field textarea {
+        .field textarea,
+        .field select {
             width: 100%;
             padding: 7px 9px;
             border: 1.5px solid var(--ui-border);
@@ -371,6 +372,55 @@
             display: block;
         }
 
+        .export-modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 1200;
+            align-items: center;
+            justify-content: center;
+            background: rgba(0, 0, 0, 0.45);
+        }
+
+        .export-modal.visible {
+            display: flex;
+        }
+
+        .export-modal-panel {
+            width: min(560px, calc(100% - 48px));
+            padding: 26px 26px 22px;
+            border-radius: 20px;
+            background: white;
+            text-align: center;
+            box-shadow: 0 30px 90px rgba(0, 0, 0, 0.2);
+        }
+
+        .export-modal-text {
+            font-size: 18px;
+            font-weight: 800;
+            color: var(--green);
+            margin-bottom: 22px;
+            line-height: 1.3;
+        }
+
+        .export-modal-button {
+            width: 100%;
+            padding: 10px;
+            border: none;
+            border-radius: 8px;
+            background: var(--green);
+            color: white;
+            font-family: var(--ui-font);
+            font-size: 12.5px;
+            font-weight: 800;
+            cursor: pointer;
+            letter-spacing: 0.03em;
+        }
+
+        .export-modal-button:hover {
+            background: var(--green-dark);
+        }
+
         /* ─── THE SLIDE (always 1920×960) ────────────────────── */
         #slide {
             width: 1920px;
@@ -390,6 +440,10 @@
             display: grid;
             grid-template-rows: 1fr 104px;
             overflow: visible;
+        }
+
+        #slide.l-news.no-bar {
+            grid-template-rows: 1fr;
         }
 
         .s-news-main {
@@ -488,8 +542,17 @@
         }
 
         .s-news-bar-icon {
-            opacity: 0.75;
+            opacity: 1;
             flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .s-news-bar-icon img {
+            width: 42px;
+            height: 42px;
+            display: block;
         }
 
         .s-news-bar-text {
@@ -630,6 +693,13 @@
                 </div>
                 <div class="section">
                     <div class="section-title">Onderste balk</div>
+                    <div class="toggle-row">
+                        <label class="toggle">
+                            <input type="checkbox" id="f-show-bar" checked onchange="updateSlide()">
+                            <span class="toggle-track"></span>
+                        </label>
+                        <span class="toggle-label">Onderste balk tonen</span>
+                    </div>
                     <div class="field">
                         <label>Tekst in de balk</label>
                         <input type="text" id="f-bar-text"
@@ -638,6 +708,10 @@
                     <div class="field">
                         <label>Vetgedrukt woord</label>
                         <input type="text" id="f-bar-bold" value="e-mail" oninput="updateSlide()">
+                    </div>
+                    <div class="field">
+                        <label>Pictogram</label>
+                        <select id="f-icon" onchange="updateSlide()"></select>
                     </div>
                 </div>
             </div>
@@ -710,8 +784,19 @@
                 ⚠️ De tekst past niet op de slide.<br>
                 Verkort de titel of tekst om te kunnen exporteren.
             </div>
-            <button class="btn btn-primary" id="btn-png" onclick="exportSlide('png')">⬇ Exporteer als PNG</button>
-            <button class="btn btn-secondary" id="btn-jpg" onclick="exportSlide('jpeg')">⬇ Exporteer als JPEG</button>
+            <div style="display: flex; gap: 8px;">
+                <button class="btn btn-primary" id="btn-jpg" onclick="exportSlide('jpeg')" style="flex: 1;">⬇ Exporteer als JPEG</button>
+                <div style="position: relative;">
+                    <button class="btn" id="export-menu-btn" onclick="toggleExportMenu()" style="background: var(--green); color: white; width: 40px; padding: 10px 0;">
+                        ⋮
+                    </button>
+                    <div id="export-menu" style="display: none; position: absolute; bottom: 100%; right: 0; margin-bottom: 6px; background: white; border: 1.5px solid var(--ui-border); border-radius: 7px; min-width: 160px; z-index: 100; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
+                        <button onclick="exportSlide('png'); toggleExportMenu();" style="width: 100%; padding: 10px 14px; border: none; background: transparent; text-align: left; cursor: pointer; font-size: 12.5px; font-weight: 700; color: var(--green); transition: background 0.15s;" onmouseover="this.style.background='var(--ui-bg)'" onmouseout="this.style.background='transparent'">
+                            ⬇ Exporteer als PNG
+                        </button>
+                    </div>
+                </div>
+            </div>
         </div>
     </aside>
 
@@ -726,6 +811,13 @@
         </div>
     </main>
 
+    <div class="export-modal" id="export-modal" aria-hidden="true">
+        <div class="export-modal-panel">
+            <div class="export-modal-text" id="export-modal-text">Je download begint over</div>
+            <button class="export-modal-button" onclick="hideExportModal()">OK, begrepen</button>
+        </div>
+    </div>
+
     <script>
         /* ─── State ─────────────────────────────────────────────── */
         let layout = 'news';
@@ -736,7 +828,7 @@
         document.getElementById('b-date').value = new Date().toISOString().split('T')[0];
         window.addEventListener('resize', scalePreview);
         scalePreview();
-        updateSlide();
+        loadIconOptions().then(updateSlide);
 
         /* ─── Layout switching ──────────────────────────────────── */
         function setLayout(l) {
@@ -758,6 +850,51 @@
             document.getElementById('contact-fields').style.display =
                 document.getElementById('b-show-contact').checked ? 'block' : 'none';
             updateSlide();
+        }
+
+        const exportModalConfig = {
+            text: 'Afbeelding succesvol geëxporteerd! Plaats het bestand in de aangewezen map op de digitale schermen.',
+            duration: 3000,
+        };
+
+        const fallbackIcons = ['email', 'happy', 'info', 'message', 'question', 'warning'];
+        let exportModalTimer = null;
+
+        function capitalize(str) {
+            return str.charAt(0).toUpperCase() + str.slice(1);
+        }
+
+        function populateIconSelect(names) {
+            const select = document.getElementById('f-icon');
+            if (!select) return;
+            const current = select.value;
+            select.innerHTML = names
+                .map(name => `<option value="${name}">${capitalize(name.replace(/[-_]/g, ' '))}</option>`)
+                .join('');
+            if (names.length) {
+                select.value = names.includes(current) ? current : names[0];
+            }
+        }
+
+        async function discoverIcons() {
+            try {
+                const response = await fetch('./icons/');
+                if (!response.ok) throw new Error('No directory listing');
+                const html = await response.text();
+                const matches = [...html.matchAll(/href="([^"]+\.svg)"/g)].map(m => m[1]);
+                const parsed = matches
+                    .filter(name => name.endsWith('.svg'))
+                    .map(name => name.replace(/^.*[\\/]/, '').replace(/\.svg$/, ''));
+                if (parsed.length) return parsed;
+            } catch (e) {
+                // ignore and fall back to built-in list
+            }
+            return fallbackIcons;
+        }
+
+        async function loadIconOptions() {
+            const icons = await discoverIcons();
+            populateIconSelect(icons);
         }
 
         /* ─── Image loading ─────────────────────────────────────── */
@@ -804,6 +941,8 @@
                 const excerpt = document.getElementById('f-excerpt').value;
                 const barText = document.getElementById('f-bar-text').value;
                 const barBold = document.getElementById('f-bar-bold').value;
+                const showBar = document.getElementById('f-show-bar').checked;
+                const icon = document.getElementById('f-icon').value;
                 const imgSrc = images.newsImg;
 
                 const imgArea = imgSrc
@@ -817,6 +956,20 @@
            <span>Voeg een foto toe</span>
          </div>`;
 
+                const iconHTML = icon
+                    ? `<img src="./icons/${icon}.svg" alt="${esc(icon)}">`
+                    : `<svg width="54" height="42" viewBox="0 0 54 42" fill="none">
+                        <rect x="1.5" y="1.5" width="51" height="39" rx="5" stroke="white" stroke-width="2.5"/>
+                        <path d="M2 4L27 24L52 4" stroke="white" stroke-width="2.5" stroke-linecap="round"/>
+                      </svg>`;
+
+                const barHTML = showBar
+                    ? `<div class="s-news-bar">
+                        <div class="s-news-bar-icon">${iconHTML}</div>
+                        <div class="s-news-bar-text">${boldify(barText, barBold)}</div>
+                      </div>`
+                    : '';
+
                 return `
       <div class="s-news-main">
         <div class="s-news-img">${imgArea}</div>
@@ -826,15 +979,7 @@
           <div class="s-news-excerpt">${esc(excerpt)}</div>
         </div>
       </div>
-      <div class="s-news-bar">
-        <div class="s-news-bar-icon">
-          <svg width="54" height="42" viewBox="0 0 54 42" fill="none">
-            <rect x="1.5" y="1.5" width="51" height="39" rx="5" stroke="white" stroke-width="2.5"/>
-            <path d="M2 4L27 24L52 4" stroke="white" stroke-width="2.5" stroke-linecap="round"/>
-          </svg>
-        </div>
-        <div class="s-news-bar-text">${boldify(barText, barBold)}</div>
-      </div>`;
+      ${barHTML}`;
 
             } else {
                 const title = document.getElementById('b-title').value;
@@ -898,14 +1043,17 @@
             document.getElementById('overflow-warning').classList.toggle('visible', overflow);
             document.getElementById('preview-shell').classList.toggle('is-overflow', overflow);
 
-            document.getElementById('btn-png').disabled = overflow;
             document.getElementById('btn-jpg').disabled = overflow;
+            document.getElementById('export-menu-btn').disabled = overflow;
         }
 
         /* ─── Update slide ──────────────────────────────────────── */
         function updateSlide() {
             const slide = document.getElementById('slide');
             slide.className = layout === 'news' ? 'l-news' : 'l-bestuur';
+            if (layout === 'news' && document.getElementById('f-show-bar') && !document.getElementById('f-show-bar').checked) {
+                slide.classList.add('no-bar');
+            }
             slide.innerHTML = buildHTML();
 
             // Use rAF to let the browser finish layout before measuring
@@ -933,22 +1081,70 @@
         }
 
         /* ─── Export ────────────────────────────────────────────── */
-        async function exportSlide(fmt) {
+        function exportSlide(fmt) {
             if (hasOverflow) return; // Guard: should not reach here but just in case
 
-            const btnPng = document.getElementById('btn-png');
             const btnJpg = document.getElementById('btn-jpg');
-            btnPng.disabled = true;
+            const menuBtn = document.getElementById('export-menu-btn');
             btnJpg.disabled = true;
-            btnPng.textContent = '⏳ Bezig…';
+            menuBtn.disabled = true;
+            btnJpg.textContent = '⏳ Bezig…';
+            menuBtn.textContent = '⏳';
 
+            doExport(fmt).then(() => {
+                showExportModal();
+            });
+        }
+
+        function showExportModal() {
+            const modal = document.getElementById('export-modal');
+            const text = document.getElementById('export-modal-text');
+            const bar = document.getElementById('export-countdown-bar');
+            const label = document.getElementById('export-countdown-label');
+
+            text.textContent = exportModalConfig.text;
+            bar.style.display = 'none';
+            label.style.display = 'none';
+            modal.classList.add('visible');
+
+            exportModalTimer = setTimeout(() => {
+                modal.classList.remove('visible');
+                exportModalTimer = null;
+            }, exportModalConfig.duration);
+        }
+
+        function hideExportModal() {
+            const modal = document.getElementById('export-modal');
+            modal.classList.remove('visible');
+            if (exportModalTimer) {
+                clearTimeout(exportModalTimer);
+                exportModalTimer = null;
+            }
+        }
+
+        function toggleExportMenu() {
+            const menu = document.getElementById('export-menu');
+            menu.style.display = menu.style.display === 'none' ? 'block' : 'none';
+        }
+
+        // Close menu when clicking outside
+        document.addEventListener('click', (e) => {
+            const menu = document.getElementById('export-menu');
+            const btn = document.getElementById('export-menu-btn');
+            if (menu && !menu.contains(e.target) && !btn.contains(e.target)) {
+                menu.style.display = 'none';
+            }
+        });
+
+        async function doExport(fmt) {
+            const btnJpg = document.getElementById('btn-jpg');
+            const menuBtn = document.getElementById('export-menu-btn');
             const slide = document.getElementById('slide');
             const clone = slide.cloneNode(true);
             clone.style.cssText += 'transform:none!important;position:fixed;top:0;left:-9999px;z-index:0;overflow:hidden;';
             document.body.appendChild(clone);
 
             try {
-                // Wait for all fonts — especially Hind — to be fully loaded
                 await document.fonts.ready;
                 await Promise.all(
                     [300, 400, 500, 600, 700].map(w =>
@@ -959,7 +1155,7 @@
                 const canvas = await html2canvas(clone, {
                     width: 1920,
                     height: 960,
-                    scale: 1,
+                    scale: 2,
                     useCORS: true,
                     allowTaint: true,
                     logging: false,
@@ -978,11 +1174,11 @@
                 alert('Export mislukt: ' + e.message);
             } finally {
                 document.body.removeChild(clone);
-                btnPng.textContent = '⬇ Exporteer als PNG';
-                // Re-enable only if no overflow
+                btnJpg.textContent = '⬇ Exporteer als JPEG';
+                menuBtn.textContent = '⋮';
                 if (!hasOverflow) {
-                    btnPng.disabled = false;
                     btnJpg.disabled = false;
+                    menuBtn.disabled = false;
                 }
             }
         }
