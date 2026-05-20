@@ -399,8 +399,37 @@
             font-size: 18px;
             font-weight: 800;
             color: var(--green);
-            margin-bottom: 22px;
+            margin-bottom: 16px;
             line-height: 1.3;
+        }
+
+        .export-modal-field {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-bottom: 16px;
+            text-align: left;
+        }
+
+        .export-modal-field label {
+            font-size: 12.5px;
+            font-weight: 700;
+            color: #333;
+        }
+
+        .export-modal-field input {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1.5px solid var(--ui-border);
+            border-radius: 8px;
+            font-family: var(--ui-font);
+            font-size: 13px;
+            outline: none;
+        }
+
+        .export-modal-field input:focus {
+            border-color: var(--green);
         }
 
         .export-modal-button {
@@ -415,6 +444,22 @@
             font-weight: 800;
             cursor: pointer;
             letter-spacing: 0.03em;
+        }
+
+        .export-modal-button.secondary {
+            background: #e5eaf0;
+            color: #243239;
+        }
+
+        .export-modal-button.secondary:hover {
+            background: #d4dde6;
+        }
+
+        .export-modal-actions {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-top: 10px;
         }
 
         .export-modal-button:hover {
@@ -521,7 +566,7 @@
         }
 
         .s-news-excerpt {
-            font-size: 30px;
+            font-size: 38px;
             line-height: 1.55;
             color: var(--green);
             white-space: pre-wrap;
@@ -556,7 +601,7 @@
         }
 
         .s-news-bar-text {
-            font-size: 30px;
+            font-size: 32px;
             font-weight: 500;
             color: white;
         }
@@ -633,7 +678,7 @@
         }
 
         .s-bestuur-excerpt {
-            font-size: 30px;
+            font-size: 38px;
             line-height: 1.6;
             color: #2a2a2a;
             white-space: pre-wrap;
@@ -785,7 +830,7 @@
                 Verkort de titel of tekst om te kunnen exporteren.
             </div>
             <div style="display: flex; gap: 8px;">
-                <button class="btn btn-primary" id="btn-jpg" onclick="exportSlide('jpeg')" style="flex: 1;">⬇ Exporteer als JPEG</button>
+                <button class="btn btn-primary" id="btn-jpg" onclick="exportSlide('jpeg')" style="flex: 1;">⬇ Opslaan</button>
                 <div style="position: relative;">
                     <button class="btn" id="export-menu-btn" onclick="toggleExportMenu()" style="background: var(--green); color: white; width: 40px; padding: 10px 0;">
                         ⋮
@@ -813,8 +858,22 @@
 
     <div class="export-modal" id="export-modal" aria-hidden="true">
         <div class="export-modal-panel">
-            <div class="export-modal-text" id="export-modal-text">Je download begint over</div>
-            <button class="export-modal-button" onclick="hideExportModal()">OK, begrepen</button>
+            <div class="export-modal-text" id="export-modal-text">Vul je naam en deadline in voordat je exporteert.</div>
+            <form id="export-modal-form" onsubmit="event.preventDefault(); confirmExport();">
+                <div class="export-modal-field">
+                    <label for="export-name">Jouw naam (Wie is er verantwoordelijk voor dit bericht?)</label>
+                    <input required id="export-name" type="text" placeholder="Voornaam Achternaam">
+                </div>
+                <div class="export-modal-field">
+                    <label for="export-deadline">Deadline (tot wanneer moet dit beeld ten minste zichtbaar zijn?)</label>
+                    <input required id="export-deadline" type="date">
+                </div>
+                <div class="export-modal-actions" id="export-modal-actions">
+                    <button type="button" class="export-modal-button secondary" onclick="hideExportModal()">Terug</button>
+                    <button type="submit" class="export-modal-button">Exporteren</button>
+                </div>
+            </form>
+            <button id="export-modal-dismiss" type="button" class="export-modal-button" style="display:none; width:100%; margin-top: 16px;" onclick="hideExportModal()">Sluit</button>
         </div>
     </div>
 
@@ -853,12 +912,13 @@
         }
 
         const exportModalConfig = {
-            text: 'Afbeelding succesvol geëxporteerd! Plaats het bestand in de aangewezen map op de digitale schermen.',
-            duration: 3000,
+            prompt: 'Vul je naam en deadline in om te exporteren',
+            afterExport: 'Plaats de afbeelding in de map, dan verschijnt deze op de digitale schermen.',
         };
 
         const fallbackIcons = ['email', 'happy', 'info', 'message', 'question', 'warning'];
         let exportModalTimer = null;
+        let pendingExportFormat = null;
 
         function capitalize(str) {
             return str.charAt(0).toUpperCase() + str.slice(1);
@@ -1084,6 +1144,7 @@
         function exportSlide(fmt) {
             if (hasOverflow) return; // Guard: should not reach here but just in case
 
+            pendingExportFormat = fmt;
             const btnJpg = document.getElementById('btn-jpg');
             const menuBtn = document.getElementById('export-menu-btn');
             btnJpg.disabled = true;
@@ -1091,26 +1152,18 @@
             btnJpg.textContent = '⏳ Bezig…';
             menuBtn.textContent = '⏳';
 
-            doExport(fmt).then(() => {
-                showExportModal();
-            });
+            showExportModal();
         }
 
         function showExportModal() {
             const modal = document.getElementById('export-modal');
-            const text = document.getElementById('export-modal-text');
-            const bar = document.getElementById('export-countdown-bar');
-            const label = document.getElementById('export-countdown-label');
+            const nameInput = document.getElementById('export-name');
+            const deadlineInput = document.getElementById('export-deadline');
 
-            text.textContent = exportModalConfig.text;
-            bar.style.display = 'none';
-            label.style.display = 'none';
+            resetExportModalForm();
+            nameInput.value = '';
+            deadlineInput.value = '';
             modal.classList.add('visible');
-
-            exportModalTimer = setTimeout(() => {
-                modal.classList.remove('visible');
-                exportModalTimer = null;
-            }, exportModalConfig.duration);
         }
 
         function hideExportModal() {
@@ -1120,6 +1173,53 @@
                 clearTimeout(exportModalTimer);
                 exportModalTimer = null;
             }
+        }
+
+        function showExportResult() {
+            const text = document.getElementById('export-modal-text');
+            const form = document.getElementById('export-modal-form');
+            const dismiss = document.getElementById('export-modal-dismiss');
+
+            text.textContent = exportModalConfig.afterExport;
+            if (form) {
+                form.style.display = 'none';
+            }
+            if (dismiss) {
+                dismiss.style.display = 'block';
+            }
+        }
+
+        function resetExportModalForm() {
+            const form = document.getElementById('export-modal-form');
+            const dismiss = document.getElementById('export-modal-dismiss');
+            if (form) {
+                form.style.display = 'block';
+            }
+            if (dismiss) {
+                dismiss.style.display = 'none';
+            }
+            const text = document.getElementById('export-modal-text');
+            text.textContent = exportModalConfig.prompt;
+        }
+
+        function confirmExport() {
+            const nameInput = document.getElementById('export-name');
+            const deadlineInput = document.getElementById('export-deadline');
+            const name = nameInput.value.trim();
+            const deadline = deadlineInput.value;
+
+            if (!name || !deadline) {
+                const text = document.getElementById('export-modal-text');
+                text.textContent = 'Vul zowel je naam als de deadline in voordat je exporteert.';
+                if (!name) {
+                    nameInput.focus();
+                } else {
+                    deadlineInput.focus();
+                }
+                return;
+            }
+
+            doExport(pendingExportFormat, name, deadline);
         }
 
         function toggleExportMenu() {
@@ -1136,7 +1236,34 @@
             }
         });
 
-        async function doExport(fmt) {
+        function sanitizeFileName(value) {
+            return value
+                .trim()
+                .toLowerCase()
+                .replace(/\s+/g, '-')
+                .replace(/[^a-z0-9.-]+/g, '-')
+                .replace(/-+/g, '-')
+                .replace(/^-+|-+$/g, '') || 'naam';
+        }
+
+        function formatDeadline(value) {
+            if (!value) return '??-??-??';
+            const date = new Date(value + 'T12:00:00');
+            if (Number.isNaN(date.getTime())) return '??-??-??';
+            const dd = String(date.getDate()).padStart(2, '0');
+            const mm = String(date.getMonth() + 1).padStart(2, '0');
+            const yy = String(date.getFullYear()).slice(-2);
+            return `${dd}-${mm}-${yy}`;
+        }
+
+        function exportFileName(fmt, name, deadline) {
+            const prefix = layout === 'news' ? 'nieuws' : 'mededeling';
+            const safeName = sanitizeFileName(name || 'naam');
+            const safeDeadline = formatDeadline(deadline);
+            return `${safeName}-${safeDeadline}-${prefix}.${fmt}`;
+        }
+
+        async function doExport(fmt, name, deadline) {
             const btnJpg = document.getElementById('btn-jpg');
             const menuBtn = document.getElementById('export-menu-btn');
             const slide = document.getElementById('slide');
@@ -1165,16 +1292,18 @@
                 const mime = fmt === 'jpeg' ? 'image/jpeg' : 'image/png';
                 const q = fmt === 'jpeg' ? 0.95 : undefined;
                 const url = canvas.toDataURL(mime, q);
-                const ts = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+                const filename = exportFileName(fmt, name, deadline);
                 const a = document.createElement('a');
                 a.href = url;
-                a.download = `slide-${layout}-${ts}.${fmt}`;
+                a.download = filename;
                 a.click();
+                showExportResult();
             } catch (e) {
-                alert('Export mislukt: ' + e.message);
+                const text = document.getElementById('export-modal-text');
+                text.textContent = 'Export mislukt: ' + e.message;
             } finally {
                 document.body.removeChild(clone);
-                btnJpg.textContent = '⬇ Exporteer als JPEG';
+                btnJpg.textContent = '⬇ Opslaan';
                 menuBtn.textContent = '⋮';
                 if (!hasOverflow) {
                     btnJpg.disabled = false;
