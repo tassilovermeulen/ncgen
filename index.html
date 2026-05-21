@@ -576,6 +576,11 @@
             /* allow shrinking below natural size */
         }
 
+        .s-news-excerpt.small {
+            font-size: 30px;
+            line-height: 1.45;
+        }
+
         .s-news-bar {
             background: var(--green);
             display: flex;
@@ -686,6 +691,11 @@
             /* grow to fill remaining space */
             min-height: 0;
         }
+
+        .s-bestuur-excerpt.small {
+            font-size: 30px;
+            line-height: 1.45;
+        }
     </style>
 </head>
 
@@ -726,6 +736,15 @@
                         <label>Introductietekst</label>
                         <textarea id="f-excerpt" rows="4"
                             oninput="updateSlide()">Lorem ipsum, dolor sit amet consectetur adipisicing elit. Recusandae accusamus quo nisi et est velit a provident consectetur nulla, similique voluptatem laboriosam rem, unde quas dolorum veniam necessitatibus fugiat eos. Similique voluptatem laboriosam rem, unde quas dolorum veniam necessitatibus fugiat eos.</textarea>
+                    </div>
+                    <div class="field">
+                        <div class="toggle-row">
+                            <label class="toggle">
+                                <input type="checkbox" id="f-excerpt-small" onchange="updateSlide()">
+                                <span class="toggle-track"></span>
+                            </label>
+                            <span class="toggle-label">Kleine tekst (30px)</span>
+                        </div>
                     </div>
                 </div>
                 <div class="section">
@@ -817,6 +836,15 @@
                         <label>Tekst / Aankondiging</label>
                         <textarea id="b-excerpt" rows="4"
                             oninput="updateSlide()">Lorem, ipsum dolor sit amet consectetur adipisicing elit. Cumque officiis repellendus ducimus, doloribus, accusantium quibusdam dolores delectus beatae sit ad sapiente sed. Similique dolore sit quaerat possimus voluptatem dolorum at!</textarea>
+                    </div>
+                    <div class="field">
+                        <div class="toggle-row">
+                            <label class="toggle">
+                                <input type="checkbox" id="b-excerpt-small" onchange="updateSlide()">
+                                <span class="toggle-track"></span>
+                            </label>
+                            <span class="toggle-label">Kleine tekst (30px)</span>
+                        </div>
                     </div>
                 </div>
                 
@@ -999,6 +1027,7 @@
                 const tag = document.getElementById('f-tag').value;
                 const title = document.getElementById('f-title').value;
                 const excerpt = document.getElementById('f-excerpt').value;
+                const smallExcerpt = document.getElementById('f-excerpt-small').checked;
                 const barText = document.getElementById('f-bar-text').value;
                 const barBold = document.getElementById('f-bar-bold').value;
                 const showBar = document.getElementById('f-show-bar').checked;
@@ -1036,7 +1065,7 @@
         <div class="s-news-text" id="news-text-panel">
           ${tag ? `<div class="s-news-tag">${esc(tag)}</div>` : ''}
           <div class="s-news-title">${esc(title)}</div>
-          <div class="s-news-excerpt">${esc(excerpt)}</div>
+          <div class="s-news-excerpt${smallExcerpt ? ' small' : ''}">${esc(excerpt)}</div>
         </div>
       </div>
       ${barHTML}`;
@@ -1044,6 +1073,7 @@
             } else {
                 const title = document.getElementById('b-title').value;
                 const excerpt = document.getElementById('b-excerpt').value;
+                const smallExcerpt = document.getElementById('b-excerpt-small').checked;
 
                 const showDate = document.getElementById('b-show-date').checked;
                 const showContact = document.getElementById('b-show-contact').checked;
@@ -1077,7 +1107,7 @@
       ${contactHTML}
       ${dateHTML}
       <div class="s-bestuur-title">${esc(title)}</div>
-      <div class="s-bestuur-excerpt">${esc(excerpt)}</div>`;
+      <div class="s-bestuur-excerpt${smallExcerpt ? ' small' : ''}">${esc(excerpt)}</div>`;
             }
         }
 
